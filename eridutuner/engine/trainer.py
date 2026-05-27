@@ -40,16 +40,16 @@ class EriduTrainer:
             
             if is_gguf:
                 _write_status(job_id, output_dir, "RUNNING", {"progress": 10.0, "step": "Dequantizing GGUF into RAM (This requires high CPU/RAM)..."})
-                model = AutoModelForCausalLM.from_pretrained(model_dir, gguf_file=model_file, torch_dtype=torch.bfloat16)
+                model = AutoModelForCausalLM.from_pretrained(model_dir, gguf_file=model_file, torch_dtype=torch.float32)
                 
                 try:
                     tokenizer = AutoTokenizer.from_pretrained(model_dir, gguf_file=model_file)
                 except Exception:
                     # Fallback to standard tokenization if the GGUF lacks it
-                    tokenizer = AutoTokenizer.from_pretrained("google/gemma-2b-it", token=False)
+                    tokenizer = AutoTokenizer.from_pretrained("unsloth/gemma-2b-it", token=False)
             else:
                 _write_status(job_id, output_dir, "RUNNING", {"progress": 10.0, "step": "Loading standard Safetensors..."})
-                model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=torch.bfloat16)
+                model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=torch.float32)
                 tokenizer = AutoTokenizer.from_pretrained(model_path)
             
             # Ensure padding token exists

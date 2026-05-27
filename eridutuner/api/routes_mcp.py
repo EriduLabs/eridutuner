@@ -39,6 +39,19 @@ async def list_tools() -> list[Tool]:
                 },
                 "required": ["dataset_id", "model_name"]
             }
+        ),
+        Tool(
+            name="log_friction_event",
+            description="Tier 1 Active Ego: Immediately logs a user friction event to the ephemeral workspace.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "agent_name": {"type": "string"},
+                    "frustration_cause": {"type": "string"},
+                    "desired_behavior": {"type": "string"}
+                },
+                "required": ["agent_name", "frustration_cause", "desired_behavior"]
+            }
         )
     ]
 
@@ -71,6 +84,11 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         dataset_id = arguments["dataset_id"]
         model_name = arguments["model_name"]
         
+        # Auto-Detection Routing
+        api_providers = ["gpt-4", "gpt-3.5", "claude", "gemini", "anthropic", "openai"]
+        if any(provider in model_name.lower() for provider in api_providers):
+            return [TextContent(type="text", text=f"[Auto-Detection] '{model_name}' identified as Closed-Source API. Tier 3 Parametric Tuning is DISABLED to prevent data leakage. System will rely entirely on Tier 1/2 Prompt Injection.")]
+            
         dataset_meta = Database.get_dataset(dataset_id)
         if not dataset_meta:
             return [TextContent(type="text", text="Dataset ID not found.")]
@@ -83,6 +101,31 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         GGUFTrainer.start_job(job_id, model_name, compiled_txt, epochs=1, threads=4)
         return [TextContent(type="text", text=f"Background Native C++ GGUF Training Triggered! Job ID: {job_id}")]
         
+    elif name == "log_friction_event":
+        import os
+        import time
+        log_dir = "logs/friction"
+        os.makedirs(log_dir, exist_ok=True)
+        
+        agent_name = arguments["agent_name"]
+        frustration_cause = arguments["frustration_cause"]
+        desired_behavior = arguments["desired_behavior"]
+        
+        timestamp = int(time.time())
+        file_path = os.path.join(log_dir, f"{agent_name}_event_{timestamp}.md")
+        
+        content = f"# Friction Event: {agent_name}\n\n**Cause:** {frustration_cause}\n**Desired Behavior:** {desired_behavior}\n"
+        with open(file_path, "w", encoding="utf-8") as f:
+            f.write(content)
+            
+        try:
+            from eridutuner.engine.memory import RagBuffer
+            rag = RagBuffer(tier="short_term")
+            rag.ingest(content, source=file_path)
+            return [TextContent(type="text", text=f"Friction event logged and auto-ingested to Tier 1 Short-Term Buffer: {file_path}")]
+        except Exception as e:
+            return [TextContent(type="text", text=f"Friction event logged to {file_path}, but RAG ingestion failed: {str(e)}")]
+            
     else:
         raise ValueError(f"Unknown tool: {name}")
 

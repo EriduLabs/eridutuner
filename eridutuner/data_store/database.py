@@ -21,9 +21,14 @@ def initialize_db():
             filename TEXT,
             row_count INTEGER,
             path TEXT,
+            user_id TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
+    try:
+        c.execute('ALTER TABLE datasets ADD COLUMN user_id TEXT')
+    except sqlite3.OperationalError:
+        pass
     c.execute('''
         CREATE TABLE IF NOT EXISTS jobs (
             id TEXT PRIMARY KEY,
@@ -36,6 +41,21 @@ def initialize_db():
             threads INTEGER,
             progress REAL DEFAULT 0,
             meta_json TEXT,
+            user_id TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    try:
+        c.execute('ALTER TABLE jobs ADD COLUMN user_id TEXT')
+    except sqlite3.OperationalError:
+        pass
+
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            username TEXT UNIQUE,
+            password_hash TEXT,
+            pat_token TEXT UNIQUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -114,4 +134,34 @@ class Database:
         conn.close()
         return dict(row) if row else None
         
+    @staticmethod
+    def create_user(username: str, password_hash: str) -> dict:
+        import secrets
+        user_id = str(uuid.uuid4())
+        pat_token = f"sk-eridu-{secrets.token_hex(16)}"
+        conn = _get_connection()
+        try:
+            conn.execute("INSERT INTO users (id, username, password_hash, pat_token) VALUES (?, ?, ?, ?)",
+                         (user_id, username, password_hash, pat_token))
+            conn.commit()
+        except sqlite3.IntegrityError:
+            conn.close()
+            return None # Username exists
+        conn.close()
+        return {"id": user_id, "username": username, "pat_token": pat_token}
+
+    @staticmethod
+    def get_user_by_pat(pat_token: str):
+        conn = _get_connection()
+        row = conn.execute("SELECT * FROM users WHERE pat_token = ?", (pat_token,)).fetchone()
+        conn.close()
+        return dict(row) if row else None
+        
+    @staticmethod
+    def get_user_by_username(username: str):
+        conn = _get_connection()
+        row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+        conn.close()
+        return dict(row) if row else None
+
 initialize_db()

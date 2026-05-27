@@ -114,5 +114,42 @@ def serve(mode: str = typer.Option("ui", help="Select 'ui' for Web Dashboard or 
     else:
         console.print("[bold red]Invalid mode. Use 'ui' or 'mcp'.[/bold red]")
 
+@app.command()
+def init(agent: str):
+    """Initializes memory tracking for a specific agent."""
+    console.print(f"[bold cyan]Initializing cognitive memory for agent: {agent}[/bold cyan]")
+    os.makedirs(f"data/agents/{agent}", exist_ok=True)
+    console.print("[OK] Agent initialized successfully.")
+
+@app.command()
+def memory(ingest: str, tier: str = "short-term"):
+    """Forces the ingestion of a user-frustration pass-off into the RAG buffer."""
+    from eridutuner.engine.memory import RagBuffer
+    console.print(f"[bold yellow]Ingesting memory to {tier} tier...[/bold yellow]")
+    if not os.path.exists(ingest):
+        console.print(f"[bold red]File not found: {ingest}[/bold red]")
+        return
+        
+    with open(ingest, 'r', encoding='utf-8') as f:
+        content = f.read()
+        
+    rag = RagBuffer()
+    rag.ingest(content, source=ingest)
+    console.print(f"[bold green][OK] Pass-off successfully stored in local vector DB.[/bold green]")
+
+@app.command()
+def consolidate(target: str, method: str = "raft-cpu", auto_swap: bool = False):
+    """Initiates the background Parametric Consolidation (Sleep Cycle)."""
+    from eridutuner.engine.raft import RaftOrchestrator
+    console.print(f"[bold magenta]Starting sleep cycle via {method}...[/bold magenta]")
+    RaftOrchestrator.consolidate(target)
+
+@app.command()
+def ask(query: str):
+    """Ask the embedded Gemma model for pipeline assistance."""
+    from eridutuner.engine.overseer import GemmaSysadmin
+    sysadmin = GemmaSysadmin()
+    sysadmin.ask(query)
+
 if __name__ == "__main__":
     app()
