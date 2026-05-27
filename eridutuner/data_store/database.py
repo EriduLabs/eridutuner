@@ -163,5 +163,12 @@ class Database:
         row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
         conn.close()
         return dict(row) if row else None
+        
+    @staticmethod
+    def verify_user(username: str, password_hash: str):
+        user = Database.get_user_by_username(username)
+        if user and user["password_hash"] == password_hash:
+            return user
+        return None
 
 initialize_db()

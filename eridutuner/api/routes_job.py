@@ -68,3 +68,34 @@ def get_job(job_id: str):
     if not job:
         raise HTTPException(status_code=404, detail="Job not found.")
     return job
+
+from pydantic import BaseModel
+class MemoryPayload(BaseModel):
+    text: str
+    source: str = "ui_manual"
+    
+@router.post("/memory/ingest")
+def ingest_memory(payload: MemoryPayload):
+    from eridutuner.engine.memory import RagBuffer
+    rag = RagBuffer(tier="short_term")
+    rag.ingest(payload.text, source=payload.source)
+    return {"message": "Memory ingested into short-term RAG buffer."}
+
+class ChatPayload(BaseModel):
+    query: str
+
+@router.post("/chat")
+def chat_with_gemma(payload: ChatPayload):
+    from eridutuner.engine.overseer import GemmaSysadmin
+    import sys
+    import io
+    old_stdout = sys.stdout
+    sys.stdout = new_stdout = io.StringIO()
+    try:
+        # Load sysadmin without auth context for UI simplicity since it's local
+        sysadmin = GemmaSysadmin()
+        sysadmin.ask(payload.query)
+    finally:
+        sys.stdout = old_stdout
+        
+    return {"response": new_stdout.getvalue()}

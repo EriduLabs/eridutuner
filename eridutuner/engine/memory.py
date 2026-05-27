@@ -120,12 +120,13 @@ class RagBuffer:
         embeddings = outputs.last_hidden_state.mean(dim=1)
         return F.normalize(embeddings, p=2, dim=1).squeeze().tolist()
 
-    def ingest(self, text: str, source: str = "manual"):
+    def ingest(self, text: str, source: str = "manual", metadata: dict = None):
         import json
         import uuid
         import time
         
         chunks = self._chunk_text(text)
+        metadata = metadata or {}
         
         for i, chunk in enumerate(chunks):
             embedding = self._get_embedding(chunk)
@@ -134,6 +135,7 @@ class RagBuffer:
                 "timestamp": time.time(),
                 "source": f"{source} (chunk {i+1}/{len(chunks)})",
                 "text": chunk,
+                "metadata": metadata,
                 "embedding": embedding
             }
             self.db.append(entry)
@@ -143,7 +145,7 @@ class RagBuffer:
             json.dump(self.db, f, indent=2)
         print(f"[EriduTuner] Ingested {len(chunks)} overlapping chunks into RAG Buffer ({source}).")
 
-    def search(self, query: str, top_k: int = 3):
+    def search(self, query: str, top_k: int = 3, return_metadata: bool = False):
         import torch
         import torch.nn.functional as F
         if not self.db:
@@ -155,5 +157,8 @@ class RagBuffer:
         similarities = F.cosine_similarity(query_emb.unsqueeze(0), db_embs)
         top_indices = torch.topk(similarities, k=min(top_k, len(self.db))).indices.tolist()
         
-        results = [self.db[i]["text"] for i in top_indices if similarities[i] > 0.3]
+        if return_metadata:
+            results = [{"text": self.db[i]["text"], "metadata": self.db[i].get("metadata", {}), "source": self.db[i]["source"]} for i in top_indices if similarities[i] > 0.3]
+        else:
+            results = [self.db[i]["text"] for i in top_indices if similarities[i] > 0.3]
         return results

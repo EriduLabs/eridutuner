@@ -1,6 +1,8 @@
 import typer
 import time
 import os
+import json
+import hashlib
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.panel import Panel
@@ -9,6 +11,19 @@ from typing import Optional
 # Initialize Typer App and Rich Console
 app = typer.Typer(help="EriduTuner: Proprietary Headless LLM Middleware", add_completion=False)
 console = Console()
+
+def get_auth_context():
+    creds_path = os.path.join(os.path.expanduser("~"), ".eridutuner", "credentials.json")
+    if os.path.exists(creds_path):
+        with open(creds_path, "r") as f:
+            return json.load(f)
+    return None
+
+def set_auth_context(username, pat_token, user_id):
+    creds_dir = os.path.join(os.path.expanduser("~"), ".eridutuner")
+    os.makedirs(creds_dir, exist_ok=True)
+    with open(os.path.join(creds_dir, "credentials.json"), "w") as f:
+        json.dump({"username": username, "pat_token": pat_token, "user_id": user_id}, f)
 
 @app.command()
 def install_model(model_name: str, filename: str = None):
@@ -61,10 +76,23 @@ def train(dataset: str, model: str = "models/model.gguf", epochs: int = 1, threa
     console.print(f" CPU Threads: [white]Locked to {threads} physical cores[/white]\n")
     
     from eridutuner.engine.trainer import EriduTrainer
+    from eridutuner.data_store.database import Database
     import uuid
     import json
     
+    auth = get_auth_context()
+    user_id = auth["user_id"] if auth else None
+    
+    # Store job in database
     job_id = str(uuid.uuid4())
+    conn = __import__('sqlite3').connect(os.path.join(os.getcwd(), "data", "eridutuner.db"))
+    conn.execute('''
+        INSERT INTO jobs (id, base_model, status, dataset_id, epochs, learning_rate, rank, threads, meta_json, user_id)
+        VALUES (?, ?, 'QUEUED', ?, ?, ?, ?, ?, '{}', ?)
+    ''', (job_id, model, dataset, epochs, 2e-5, 4, threads, user_id))
+    conn.commit()
+    conn.close()
+
     console.print(f"[magenta]Launching PyTorch Dequantization Subsystem...[/magenta]")
     
     # Trigger background PyTorch execution
@@ -145,10 +173,35 @@ def consolidate(target: str, method: str = "raft-cpu", auto_swap: bool = False):
     RaftOrchestrator.consolidate(target)
 
 @app.command()
+def login(username: str = typer.Option(..., prompt=True), password: str = typer.Option(..., prompt=True, hide_input=True)):
+    """Logs in and stores a PAT token securely in the local CLI environment."""
+    from eridutuner.data_store.database import Database
+    pwd_hash = hashlib.sha256(password.encode()).hexdigest()
+    user = Database.verify_user(username, pwd_hash)
+    if user:
+        set_auth_context(user["username"], user["pat_token"], user["id"])
+        console.print(f"[bold green]Successfully logged in as {username}![/bold green]")
+    else:
+        console.print("[bold red]Invalid username or password.[/bold red]")
+
+@app.command()
+def register(username: str = typer.Option(..., prompt=True), password: str = typer.Option(..., prompt=True, hide_input=True)):
+    """Registers a new developer account and provisions a PAT token."""
+    from eridutuner.data_store.database import Database
+    pwd_hash = hashlib.sha256(password.encode()).hexdigest()
+    user = Database.create_user(username, pwd_hash)
+    if user:
+        set_auth_context(user["username"], user["pat_token"], user["id"])
+        console.print(f"[bold green]Account {username} registered successfully![/bold green]")
+    else:
+        console.print("[bold red]Username already exists.[/bold red]")
+
+@app.command()
 def ask(query: str):
     """Ask the embedded Gemma model for pipeline assistance."""
     from eridutuner.engine.overseer import GemmaSysadmin
-    sysadmin = GemmaSysadmin()
+    auth = get_auth_context()
+    sysadmin = GemmaSysadmin(user_context=auth)
     sysadmin.ask(query)
 
 if __name__ == "__main__":

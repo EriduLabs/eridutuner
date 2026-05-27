@@ -105,3 +105,56 @@ async function fetchJobs() {
 setInterval(() => {
     if(document.getElementById('jobs').classList.contains('active')) fetchJobs();
 }, 2000);
+
+async function ingestMemory() {
+    const text = document.getElementById('memoryText').value;
+    if (!text) return alert("Please enter some text.");
+    
+    const resEl = document.getElementById('memoryResult');
+    resEl.innerText = "Ingesting into short-term buffer...";
+    
+    try {
+        const res = await fetch('/api/memory/ingest', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text, source: "ui_manual" })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            resEl.innerText = data.message;
+            document.getElementById('memoryText').value = "";
+        } else {
+            resEl.innerText = `Error: ${data.detail}`;
+        }
+    } catch (e) {
+        resEl.innerText = "Error connecting to EriduTuner API.";
+    }
+}
+
+async function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const query = input.value;
+    if (!query) return;
+    
+    const history = document.getElementById('chatHistory');
+    history.innerHTML += `<div class="chat-msg user"><b>You:</b> ${query}</div>`;
+    input.value = "";
+    
+    try {
+        const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: query })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            // Sysadmin output may contain the internal loading texts, we just show it all
+            history.innerHTML += `<div class="chat-msg ai" style="white-space: pre-wrap;"><b>Sysadmin:</b><br/>${data.response}</div>`;
+        } else {
+            history.innerHTML += `<div class="chat-msg error"><b>Error:</b> ${data.detail}</div>`;
+        }
+    } catch (e) {
+        history.innerHTML += `<div class="chat-msg error"><b>Error connecting to EriduTuner API.</b></div>`;
+    }
+    history.scrollTop = history.scrollHeight;
+}

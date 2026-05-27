@@ -3,6 +3,15 @@ from mcp.server import Server
 from mcp.types import Tool, TextContent
 from eridutuner.data_store.database import Database
 import json
+import os
+import uuid
+
+def get_auth_context():
+    creds_path = os.path.join(os.path.expanduser("~"), ".eridutuner", "credentials.json")
+    if os.path.exists(creds_path):
+        with open(creds_path, "r") as f:
+            return json.load(f)
+    return None
 
 router = APIRouter()
 mcp = Server("EriduTuner")
@@ -52,6 +61,28 @@ async def list_tools() -> list[Tool]:
                 },
                 "required": ["agent_name", "frustration_cause", "desired_behavior"]
             }
+        ),
+        Tool(
+            name="ask_gemma",
+            description="Query the local Gemma Sysadmin model (pre-loaded with RAG context).",
+            inputSchema={
+                "type": "object",
+                "properties": {"query": {"type": "string"}},
+                "required": ["query"]
+            }
+        ),
+        Tool(
+            name="ingest_memory",
+            description="Ingest information into the short-term RAG memory buffer.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string"},
+                    "source": {"type": "string"},
+                    "metadata_json": {"type": "string", "description": "JSON string of metadata."}
+                },
+                "required": ["text"]
+            }
         )
     ]
 
@@ -96,7 +127,18 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         compiled_txt = os.path.join(os.getcwd(), "data", f"{dataset_id}.txt")
         GGUFCompiler.compile_to_txt(dataset_meta["path"], compiled_txt)
         
-        job_id = Database.create_job(model_name, dataset_id, epochs=1, lr=2e-4, rank=4, threads=4)
+        job_id = str(uuid.uuid4())
+        
+        auth = get_auth_context()
+        user_id = auth["user_id"] if auth else None
+        
+        conn = __import__('sqlite3').connect(os.path.join(os.getcwd(), "data", "eridutuner.db"))
+        conn.execute('''
+            INSERT INTO jobs (id, base_model, status, dataset_id, epochs, learning_rate, rank, threads, meta_json, user_id)
+            VALUES (?, ?, 'QUEUED', ?, ?, ?, ?, ?, '{}', ?)
+        ''', (job_id, model_name, dataset_id, 1, 2e-5, 4, 4, user_id))
+        conn.commit()
+        conn.close()
         
         GGUFTrainer.start_job(job_id, model_name, compiled_txt, epochs=1, threads=4)
         return [TextContent(type="text", text=f"Background Native C++ GGUF Training Triggered! Job ID: {job_id}")]
@@ -126,6 +168,38 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         except Exception as e:
             return [TextContent(type="text", text=f"Friction event logged to {file_path}, but RAG ingestion failed: {str(e)}")]
             
+    elif name == "ask_gemma":
+        from eridutuner.engine.overseer import GemmaSysadmin
+        import sys
+        import io
+        
+        # We capture stdout since the sysadmin prints stream natively
+        old_stdout = sys.stdout
+        sys.stdout = new_stdout = io.StringIO()
+        try:
+            auth = get_auth_context()
+            sysadmin = GemmaSysadmin(user_context=auth)
+            sysadmin.ask(arguments["query"])
+        finally:
+            sys.stdout = old_stdout
+            
+        output = new_stdout.getvalue()
+        return [TextContent(type="text", text=output)]
+        
+    elif name == "ingest_memory":
+        from eridutuner.engine.memory import RagBuffer
+        text = arguments["text"]
+        source = arguments.get("source", "mcp_ingest_memory")
+        meta_str = arguments.get("metadata_json", "{}")
+        try:
+            meta = json.loads(meta_str)
+        except Exception:
+            meta = {}
+            
+        rag = RagBuffer(tier="short_term")
+        rag.ingest(text, source=source, metadata=meta)
+        return [TextContent(type="text", text=f"Successfully ingested text into RAG buffer from source {source}.")]
+
     else:
         raise ValueError(f"Unknown tool: {name}")
 

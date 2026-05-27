@@ -7,15 +7,33 @@ class EriduInference:
     def __init__(self, base_model: str, adapter_path: str = None):
         from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
         from peft import PeftModel
+        import os
         
         print(f"[EriduTuner] Loading base model: {base_model}...")
-        self.tokenizer = AutoTokenizer.from_pretrained(base_model, trust_remote_code=True)
-        model = AutoModelForCausalLM.from_pretrained(
-            base_model,
-            torch_dtype=torch.float32,
-            device_map="cpu",
-            low_cpu_mem_usage=True
-        )
+        
+        is_gguf = base_model.endswith(".gguf")
+        
+        if is_gguf:
+            model_dir = os.path.dirname(base_model)
+            model_file = os.path.basename(base_model)
+            
+            model = AutoModelForCausalLM.from_pretrained(
+                model_dir, 
+                gguf_file=model_file, 
+                torch_dtype=torch.float32,
+                device_map="cpu",
+                low_cpu_mem_usage=True
+            )
+            # Use unsloth tokenizer for gguf since it might be missing
+            self.tokenizer = AutoTokenizer.from_pretrained("unsloth/gemma-2b-it", token=False)
+        else:
+            self.tokenizer = AutoTokenizer.from_pretrained(base_model, trust_remote_code=True)
+            model = AutoModelForCausalLM.from_pretrained(
+                base_model,
+                torch_dtype=torch.float32,
+                device_map="cpu",
+                low_cpu_mem_usage=True
+            )
         
         if adapter_path:
             print(f"[EriduTuner] Injecting proprietary LoRA adapter: {adapter_path}...")

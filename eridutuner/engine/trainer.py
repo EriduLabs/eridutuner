@@ -14,7 +14,7 @@ class EriduTrainer:
     """
     
     @staticmethod
-    def start_job(job_id: str, model_path: str, dataset_path: str, epochs: int = 1, threads: int = 4):
+    def start_job(job_id: str, model_path: str, dataset_path: str, epochs: int = 3, threads: int = 4):
         output_dir = os.path.join(os.getcwd(), "data", "jobs", job_id)
         os.makedirs(output_dir, exist_ok=True)
         
@@ -71,7 +71,7 @@ class EriduTrainer:
             # 4. Standard PyTorch Training Loop
             _write_status(job_id, output_dir, "RUNNING", {"progress": 50.0, "step": "Calculating Backpropagation Gradients..."})
             
-            optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4)
+            optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5)
             
             with open(dataset_path, "r", encoding="utf-8") as f:
                 dataset = json.load(f)
@@ -85,8 +85,15 @@ class EriduTrainer:
                     text = f"User: {item.get('instruction', '')}\nAssistant: {item.get('response', '')}"
                     inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
                     
+                    # We need to mask the prompt part so loss is only computed on the response
+                    prompt_text = f"User: {item.get('instruction', '')}\nAssistant: "
+                    prompt_len = len(tokenizer(prompt_text, return_tensors="pt")["input_ids"][0])
+                    
+                    labels = inputs["input_ids"].clone()
+                    labels[0, :prompt_len] = -100 # Mask prompt in loss calculation
+                    
                     # Forward Pass
-                    outputs = model(**inputs, labels=inputs["input_ids"])
+                    outputs = model(**inputs, labels=labels)
                     loss = outputs.loss
                     
                     # Backward Pass

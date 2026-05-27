@@ -15,6 +15,7 @@
             <li class="active" onclick="switchTab('tuning')">Tuning Hub</li>
             <li onclick="switchTab('jobs')">Job Monitor</li>
             <li onclick="switchTab('playground')">Playground</li>
+            <li onclick="switchTab('memory')">Memory Buffer</li>
             <li onclick="switchTab('settings')">Engine Settings</li>
         </ul>
         <div class="status-indicator">
@@ -76,6 +77,18 @@
                     <input type="text" id="chatInput" placeholder="Type a prompt to test your model...">
                     <button onclick="sendMessage()">Send</button>
                 </div>
+            </div>
+        </section>
+
+        <!-- Memory Buffer -->
+        <section id="memory" class="tab-pane">
+            <h1>RAG Memory Buffer</h1>
+            <p>Inject external knowledge and friction events into the local cognitive vector database.</p>
+            <div class="glass-card">
+                <h3>Ingest Knowledge</h3>
+                <textarea id="memoryText" rows="4" placeholder="Enter text to store in the short-term memory buffer..."></textarea>
+                <button class="btn-primary mt-2" onclick="ingestMemory()">Ingest into RAG</button>
+                <div id="memoryResult" class="message"></div>
             </div>
         </section>
 
