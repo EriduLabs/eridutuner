@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EriduTuner | Engine Control</title>
+    <link rel="stylesheet" href="/assets/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="background-glow"></div>
+    <div class="sidebar">
+        <div class="brand">Eridu<span>Tuner</span></div>
+        <ul class="nav">
+            <li class="active" onclick="switchTab('tuning')">Tuning Hub</li>
+            <li onclick="switchTab('jobs')">Job Monitor</li>
+            <li onclick="switchTab('playground')">Playground</li>
+            <li onclick="switchTab('settings')">Engine Settings</li>
+        </ul>
+        <div class="status-indicator">
+            <div class="dot active"></div> Local Engine Online
+        </div>
+    </div>
+    
+    <div class="main-content">
+        <!-- Tuning Hub -->
+        <section id="tuning" class="tab-pane active">
+            <h1>Start Local Tuning</h1>
+            <p>Upload a dataset and configure the Thread Governor for local CPU execution.</p>
+            
+            <div class="glass-card">
+                <h3>1. Upload Dataset</h3>
+                <input type="file" id="datasetInput" accept=".json,.csv,.jsonl">
+                <button onclick="uploadDataset()">Process Data</button>
+                <div id="uploadResult" class="message"></div>
+            </div>
+
+            <div class="glass-card mt-2">
+                <h3>2. Hyperparameters</h3>
+                <div class="grid-2">
+                    <div>
+                        <label>Base Model</label>
+                        <input type="text" id="baseModel" value="Qwen/Qwen2.5-0.5B-Instruct">
+                    </div>
+                    <div>
+                        <label>Epochs</label>
+                        <input type="number" id="epochs" value="1">
+                    </div>
+                    <div>
+                        <label>Eridu Rank (LoRA)</label>
+                        <input type="number" id="rank" value="4">
+                    </div>
+                    <div>
+                        <label>CPU Threads</label>
+                        <input type="number" id="threads" value="2">
+                    </div>
+                </div>
+                <button class="btn-primary mt-2" onclick="startTuning()">Launch Tuning Job</button>
+                <div id="tuneResult" class="message"></div>
+            </div>
+        </section>
+        
+        <!-- Job Monitor -->
+        <section id="jobs" class="tab-pane">
+            <h1>Telemetry & Jobs</h1>
+            <button onclick="fetchJobs()" class="btn-secondary">Refresh</button>
+            <div id="jobList" class="mt-2"></div>
+        </section>
+
+        <!-- Playground -->
+        <section id="playground" class="tab-pane">
+            <h1>Eridu Playground</h1>
+            <div class="glass-card chat-box">
+                <div id="chatHistory" class="chat-history"></div>
+                <div class="chat-input-row">
+                    <input type="text" id="chatInput" placeholder="Type a prompt to test your model...">
+                    <button onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Settings -->
+        <section id="settings" class="tab-pane">
+            <h1>Engine Settings</h1>
+            <div class="glass-card">
+                <h3>Transport Layer</h3>
+                <p>EriduTuner currently operates in Local Mode.</p>
+                <label>Target Engine URI (For Remote Cloud Run MCP)</label>
+                <input type="text" value="http://localhost:8000" disabled>
+            </div>
+        </section>
+    </div>
+
+    <script src="/assets/core.js"></script>
+</body>
+</html>

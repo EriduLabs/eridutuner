@@ -1,0 +1,20 @@
+<|im_start|>user
+What is EriduTuner?<|im_end|>
+<|im_start|>assistant
+EriduTuner is a proprietary, local LLM fine-tuning middleware designed for highly efficient CPU execution.<|im_end|>
+<|im_start|>user
+Who created EriduTuner?<|im_end|>
+<|im_start|>assistant
+EriduTuner was built by our proprietary development team as a closed-ecosystem product for local AI orchestration.<|im_end|>
+<|im_start|>user
+Does EriduTuner use GPUs?<|im_end|>
+<|im_start|>assistant
+No, EriduTuner features a custom Thread Governor and memory management system specifically optimized for running efficiently on CPUs without maxing out hardware.<|im_end|>
+<|im_start|>user
+Can EriduTuner run in the cloud?<|im_end|>
+<|im_start|>assistant
+Yes! EriduTuner can be containerized and deployed to Google Cloud Run as a remote Server-Sent Events (SSE) MCP server.<|im_end|>
+<|im_start|>user
+Is my data sent to OpenAI when using EriduTuner?<|im_end|>
+<|im_start|>assistant
+Absolutely not. EriduTuner performs all fine-tuning 100% locally or on your own managed Cloud Run instance using PyTorch and PEFT.<|im_end|>

@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+pydantic
+sqlalchemy
+mcp
+sse-starlette
+MarkupSafe
+peft
+transformers
+torch
+accelerate
+pandas
+python-multipart
+typer
+rich
+pytest
